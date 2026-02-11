@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ZAS Agent - Zendesk AI Assistant</title>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --primary: #475569;
+            --primary-light: #64748b;
+            --background: #fafaf9;
+            --surface: #ffffff;
+            --border: #e7e5e4;
+            --text-primary: #1c1917;
+            --text-secondary: #57534e;
+            --text-muted: #a8a29e;
+            --accent: #f5f5f4;
+            --user-message: #292524;
+            --assistant-message: #fafaf9;
+            --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.02);
+            --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.04);
+            --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.06);
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background: var(--background);
+            color: var(--text-primary);
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            -webkit-font-smoothing: antialiased;
+            -moz-osx-font-smoothing: grayscale;
+        }
+
+        .header {
+            background: var(--surface);
+            border-bottom: 1px solid var(--border);
+            padding: 1.5rem 2rem;
+        }
+
+        .header-content {
+            max-width: 1400px;
+            margin: 0 auto;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 2rem;
+        }
+
+        .header-title {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+
+        .header-title h1 {
+            font-size: 1.125rem;
+            font-weight: 500;
+            color: var(--text-primary);
+            letter-spacing: -0.01em;
+        }
+
+        .header-controls {
+            display: flex;
+            align-items: center;
+            gap: 1.5rem;
+        }
+
+        .language-selector {
+            display: flex;
+            align-items: center;
+            gap: 0.625rem;
+        }
+
+        .language-selector label {
+            font-size: 0.875rem;
+            color: var(--text-secondary);
+            font-weight: 500;
+        }
+
+        .language-selector select {
+            padding: 0.5rem 0.75rem;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            background: var(--surface);
+            color: var(--text-primary);
+            font-size: 0.875rem;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+
+        .language-selector select:hover {
+            border-color: var(--primary-light);
+        }
+
+        .language-selector select:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(71, 85, 105, 0.08);
+        }
+
+        .session-info {
+            padding: 0.75rem 2rem;
+            background: var(--accent);
+            border-bottom: 1px solid var(--border);
+        }
+
+        .session-info-content {
+            max-width: 1400px;
+            margin: 0 auto;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-size: 0.8125rem;
+            color: var(--text-muted);
+        }
+
+        .container {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            max-width: 1400px;
+            width: 100%;
+            margin: 0 auto;
+            padding: 2rem;
+            min-height: 0;
+        }
+
+        .chat-container {
+            flex: 1;
+            background: var(--surface);
+            border-radius: 12px;
+            box-shadow: var(--shadow-md);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            min-height: 0;
+        }
+
+        .messages {
+            flex: 1;
+            overflow-y: auto;
+            padding: 2.5rem;
+            display: flex;
+            flex-direction: column;
+            gap: 2rem;
+        }
+
+        .messages::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        .messages::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        .messages::-webkit-scrollbar-thumb {
+            background: var(--border);
+            border-radius: 3px;
+        }
+
+        .messages::-webkit-scrollbar-thumb:hover {
+            background: var(--text-muted);
+        }
+
+        .message {
+            padding: 1rem 1.25rem;
+            border-radius: 10px;
+            max-width: 80%;
+            line-height: 1.5;
+            font-size: 0.8125rem;
+            white-space: pre-wrap;
+            word-break: break-word;
+            overflow-wrap: break-word;
+        }
+
+        .message.user {
+            background: var(--user-message);
+            color: white;
+            align-self: flex-end;
+            margin-left: auto;
+        }
+
+        .message.assistant {
+            background: var(--assistant-message);
+            color: var(--text-primary);
+            align-self: flex-start;
+            border: 1px solid var(--border);
+            font-size: 0.8rem;
+        }
+
+        .message.assistant strong {
+            font-weight: 600;
+            color: var(--text-primary);
+            display: block;
+            margin-top: 0.75rem;
+            margin-bottom: 0.25rem;
+        }
+
+        .message.assistant strong:first-child {
+            margin-top: 0;
+        }
+
+        .message.assistant em {
+            font-style: italic;
+            color: var(--text-secondary);
+        }
+
+        .message.assistant ul,
+        .message.assistant ol {
+            margin: 1rem 0 1rem 1.5rem;
+            padding: 0;
+        }
+
+        .message.assistant li {
+            margin: 0.5rem 0;
+        }
+
+        .message.system {
+            background: var(--accent);
+            color: var(--text-secondary);
+            align-self: center;
+            font-size: 0.875rem;
+            max-width: 85%;
+            border: 1px solid var(--border);
+        }
+
+        .message.system ul {
+            margin: 1rem 0 0 1.5rem;
+            list-style: none;
+        }
+
+        .message.system li {
+            margin: 0.5rem 0;
+            padding-left: 0.5rem;
+            position: relative;
+        }
+
+        .message.system li::before {
+            content: "•";
+            position: absolute;
+            left: -0.75rem;
+            color: var(--text-muted);
+        }
+
+        .tool-call {
+            background: var(--accent);
+            color: var(--text-secondary);
+            padding: 1rem 1.25rem;
+            border-radius: 8px;
+            margin: 1rem 0;
+            font-size: 0.8125rem;
+            font-family: 'SF Mono', Monaco, 'Cascadia Code', monospace;
+            border: 1px solid var(--border);
+        }
+
+        .input-area {
+            padding: 2rem;
+            background: var(--surface);
+            border-top: 1px solid var(--border);
+        }
+
+        .input-form {
+            display: flex;
+            gap: 1rem;
+            align-items: flex-end;
+        }
+
+        #queryInput {
+            flex: 1;
+            padding: 1rem 1.25rem;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            font-size: 0.9375rem;
+            font-family: inherit;
+            resize: none;
+            min-height: 56px;
+            max-height: 200px;
+            background: var(--surface);
+            color: var(--text-primary);
+            transition: all 0.15s ease;
+        }
+
+        #queryInput:focus {
+            outline: none;
+            border-color: var(--primary);
+            box-shadow: 0 0 0 3px rgba(71, 85, 105, 0.08);
+        }
+
+        #queryInput::placeholder {
+            color: var(--text-muted);
+        }
+
+        button {
+            padding: 1rem 2rem;
+            background: var(--primary);
+            color: white;
+            border: none;
+            border-radius: 10px;
+            font-size: 0.9375rem;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.15s ease;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            height: 56px;
+        }
+
+        button:hover:not(:disabled) {
+            background: var(--text-primary);
+            transform: translateY(-1px);
+            box-shadow: var(--shadow-md);
+        }
+
+        button:active:not(:disabled) {
+            transform: translateY(0);
+        }
+
+        button:disabled {
+            background: var(--border);
+            color: var(--text-muted);
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .status {
+            padding: 1rem 2rem;
+            text-align: center;
+            font-size: 0.8125rem;
+            color: var(--text-muted);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+        }
+
+        .loading {
+            display: inline-block;
+            width: 16px;
+            height: 16px;
+            border: 2px solid var(--border);
+            border-top: 2px solid var(--primary);
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        @media (max-width: 768px) {
+            .header {
+                padding: 1.25rem 1.5rem;
+            }
+
+            .header-content {
+                flex-direction: column;
+                align-items: flex-start;
+                gap: 1rem;
+            }
+
+            .session-info {
+                padding: 0.625rem 1.5rem;
+            }
+
+            .container {
+                padding: 1rem;
+            }
+
+            .messages {
+                padding: 1.5rem;
+                gap: 1.5rem;
+            }
+
+            .message {
+                max-width: 90%;
+                padding: 1rem 1.25rem;
+                font-size: 0.875rem;
+            }
+
+            .input-area {
+                padding: 1.5rem;
+            }
+
+            .input-form {
+                gap: 0.75rem;
+            }
+
+            button {
+                padding: 1rem 1.5rem;
+            }
+        }
+
+        @media (max-width: 480px) {
+            .header-title h1 {
+                font-size: 1rem;
+            }
+
+            .input-form {
+                flex-direction: column;
+                gap: 0.75rem;
+            }
+
+            button {
+                width: 100%;
+                justify-content: center;
+            }
+
+            .message {
+                max-width: 95%;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div class="header-content">
+            <div class="header-title">
+                <i data-lucide="bot" style="width: 20px; height: 20px; color: var(--primary);"></i>
+                <h1>ZAS Agent - Zendesk AI Assistant</h1>
+            </div>
+            <div class="header-controls">
+                <div class="language-selector">
+                    <label for="languageSwitch">Language</label>
+                    <select id="languageSwitch">
+                        <option value="en">English</option>
+                        <option value="nl" selected>Nederlands</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="session-info">
+        <div class="session-info-content" id="sessionInfo">
+            <i data-lucide="circle" style="width: 8px; height: 8px;"></i>
+            <span>Initializing session...</span>
+        </div>
+    </div>
+
+    <div class="container">
+        <div class="chat-container">
+            <div class="messages" id="messages">
+                <div class="message system">
+                    Welcome! I'm your Zendesk AI assistant. I can help you with:
+                    <ul>
+                        <li>Searching and retrieving tickets</li>
+                        <li>Adding internal comments</li>
+                        <li>Searching knowledge base articles</li>
+                        <li>General Zendesk queries</li>
+                    </ul>
+                </div>
+            </div>
+
+            <div class="status" id="status"></div>
+
+            <div class="input-area">
+                <form class="input-form" id="queryForm">
+                    <textarea 
+                        id="queryInput" 
+                        placeholder="Ask me anything about your Zendesk tickets or knowledge base..."
+                        rows="1"
+                    ></textarea>
+                    <button type="submit" id="submitBtn">
+                        <span>Send</span>
+                        <i data-lucide="send" style="width: 16px; height: 16px;"></i>
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <script src="/app.js"></script>
+    <script>
+        // Initialize Lucide icons
+        lucide.createIcons();
+    </script>
+</body>
+</html>
